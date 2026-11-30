@@ -1,0 +1,19 @@
+method,image,psnr_db,ssim
+input (hazy),01_hazy.png,11.2714,0.4779
+input (hazy),02_hazy.png,14.2020,0.5895
+BL,01_hazy.png,14.2332,0.5786
+BL,02_hazy.png,10.6345,0.5724
+BL_natural,01_hazy.png,14.4891,0.5898
+BL_natural,02_hazy.png,11.0950,0.5886
+g12,01_hazy.png,15.3648,0.6215
+g12,02_hazy.png,11.2193,0.5814
+g14,01_hazy.png,15.8854,0.6380
+g14,02_hazy.png,11.6178,0.5750
+s08_g13,01_hazy.png,15.9737,0.6339
+s08_g13,02_hazy.png,11.5900,0.5843
+input (hazy),MEAN,12.7367,0.5337
+BL,MEAN,12.4339,0.5755
+BL_natural,MEAN,12.7921,0.5892
+g12,MEAN,13.2921,0.6015
+g14,MEAN,13.7516,0.6065
+s08_g13,MEAN,13.7819,0.6091

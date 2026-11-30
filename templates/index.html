@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDDA Image Dehazing</title>
+<style>
+:root{--bg:#fbfbfd;--card:#fff;--ink:#1d1d1f;--mute:#6e6e73;--line:#d2d2d7;--blue:#0071e3;--blue-h:#0077ed;--fill:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1d1d1f;--ink:#f5f5f7;--mute:#a1a1a6;--line:#424245;--blue:#2997ff;--blue-h:#47a6ff;--fill:#161617}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+nav{height:48px;display:flex;align-items:center;justify-content:center;font-size:14px;letter-spacing:-.01em;border-bottom:1px solid var(--line);backdrop-filter:saturate(180%) blur(20px)}
+main{max-width:980px;margin:0 auto;padding:72px 22px 96px;text-align:center}
+h1{font-size:clamp(40px,7vw,72px);line-height:1.05;letter-spacing:-.03em;font-weight:700;margin:0 0 16px}
+.sub{font-size:clamp(18px,2.4vw,24px);color:var(--mute);letter-spacing:-.01em;margin:0 auto 48px;max-width:640px;line-height:1.35}
+.stage{background:var(--card);border-radius:28px;padding:20px;box-shadow:0 2px 24px rgba(0,0,0,.06);min-height:360px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.drop{width:100%;min-height:320px;border:1.5px dashed var(--line);border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:background .2s,border-color .2s}
+.drop.over{background:var(--fill);border-color:var(--blue)}
+.drop b{font-size:21px;font-weight:600;letter-spacing:-.01em}
+.drop span{color:var(--mute);font-size:15px}
+.btn{appearance:none;border:0;background:var(--blue);color:#fff;font:inherit;font-size:17px;padding:12px 24px;border-radius:980px;cursor:pointer;transition:background .2s}
+.btn:hover{background:var(--blue-h)}
+.btn:focus-visible,.seg button:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.btn.alt{background:var(--fill);color:var(--blue)}
+.btn[disabled]{opacity:.5;cursor:default}
+.cmp{position:relative;width:100%;line-height:0;border-radius:18px;overflow:hidden;user-select:none}
+.cmp img{width:100%;max-height:70vh;object-fit:contain;display:block;background:var(--fill)}
+.cmp .top{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}
+.bar{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;box-shadow:0 0 8px rgba(0,0,0,.4);pointer-events:none}
+.bar i{position:absolute;top:50%;left:-17px;width:36px;height:36px;margin-top:-18px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+.tag{position:absolute;bottom:14px;padding:6px 12px;border-radius:980px;background:rgba(0,0,0,.45);color:#fff;font-size:13px;line-height:1.2;backdrop-filter:blur(10px)}
+.busy{position:absolute;inset:0;background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(12px);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:19px}
+.busy.on{display:flex}
+.spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--blue);animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+.row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+.seg{display:inline-flex;background:var(--fill);border-radius:980px;padding:3px}
+.seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;padding:8px 18px;border-radius:980px;cursor:pointer}
+.seg button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+details{margin:28px auto 0;max-width:520px;text-align:left}
+summary{cursor:pointer;color:var(--blue);font-size:17px;text-align:center;list-style:none}
+.ctl{display:grid;grid-template-columns:130px 1fr 44px;align-items:center;gap:12px;margin-top:16px;font-size:15px}
+.ctl output{color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+input[type=range].s{accent-color:var(--blue)}
+.sw{display:flex;justify-content:space-between;align-items:center;font-size:15px;padding-top:6px}
+.err{color:#ff453a;margin-top:18px;font-size:15px;min-height:20px}
+small{display:block;margin-top:40px;color:var(--mute);font-size:13px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<nav>PDDA Image Dehazing</nav>
+<main>
+  <h1>See through the haze.</h1>
+  <p class="sub">Drop in a hazy photo. Get a clear one back in seconds, right here.</p>
+
+  <div class="stage">
+    <label class="drop" id="drop">
+      <b>Drop a photo here</b>
+      <span>or click to choose a JPG, PNG or WebP</span>
+      <input id="file" type="file" accept="image/*" hidden>
+    </label>
+    <div class="cmp" id="cmp" hidden>
+      <img id="after" alt="Dehazed result">
+      <img id="before" class="top" alt="Original hazy photo">
+      <div class="bar" id="bar"><i></i></div>
+      <input type="range" id="pos" min="0" max="100" value="50" aria-label="Compare original and dehazed">
+      <span class="tag" style="left:14px">Hazy</span>
+      <span class="tag" style="right:14px">Dehazed</span>
+    </div>
+    <div class="busy" id="busy"><div class="spin"></div><div>Clearing the air…</div></div>
+  </div>
+
+  <div class="row" id="actions" hidden>
+    <a class="btn" id="dl" download="dehazed.png" role="button">Download</a>
+    <button class="btn alt" id="again">Choose another photo</button>
+  </div>
+  <div class="err" id="err" role="alert"></div>
+
+  <div class="row">
+    <div class="seg" id="seg" role="group" aria-label="Model">
+      <button class="on" data-m="bl">Real-world (BL)</button>
+      <button data-m="pre">Synthetic (Pre)</button>
+    </div>
+  </div>
+
+  <details>
+    <summary>Color settings</summary>
+    <div class="ctl"><label for="nat">Natural color</label><input id="nat" type="checkbox" checked><span></span></div>
+    <div class="ctl"><label for="saturation">Saturation</label><input class="s" id="saturation" type="range" min="0.4" max="1.5" step="0.05" value="0.8"><output></output></div>
+    <div class="ctl"><label for="white_balance">White balance</label><input class="s" id="white_balance" type="range" min="0" max="1" step="0.05" value="0"><output></output></div>
+    <div class="ctl"><label for="blend">Haze blend</label><input class="s" id="blend" type="range" min="0" max="0.5" step="0.05" value="0"><output></output></div>
+    <div class="ctl"><label for="gamma">Brightness curve</label><input class="s" id="gamma" type="range" min="0.7" max="1.6" step="0.05" value="1.3"><output></output></div>
+  </details>
+  <small>Running on {{ device|upper }}. Large photos are resized to 1600 px on the long side.</small>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const sliders=['saturation','white_balance','blend','gamma'];
+const off={saturation:1,white_balance:0,blend:0,gamma:1};
+let model='bl',file=null,busy=false;
+
+sliders.forEach(k=>{const el=$(k),o=el.parentNode.querySelector('output');const u=()=>o.textContent=(+el.value).toFixed(2);el.oninput=()=>{u();if(file)go()};u()});
+$('nat').onchange=()=>{if(file)go()};
+$('seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#seg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');model=b.dataset.m;if(file)go()};
+
+const drop=$('drop');
+['dragover','dragenter'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>pick(e.dataTransfer.files[0]));
+$('file').onchange=e=>pick(e.target.files[0]);
+$('again').onclick=()=>{file=null;$('cmp').hidden=true;$('actions').hidden=true;drop.hidden=false;$('file').value='';$('err').textContent=''};
+$('pos').oninput=e=>{const v=e.target.value;$('before').style.clipPath=`inset(0 ${100-v}% 0 0)`;$('bar').style.left=v+'%'};
+
+function pick(f){
+  if(!f||!f.type.startsWith('image/')){$('err').textContent='Choose an image file (JPG, PNG or WebP).';return}
+  file=f;$('err').textContent='';$('before').src=URL.createObjectURL(f);go();
+}
+let timer;
+function go(){clearTimeout(timer);timer=setTimeout(run,350)}
+async function run(){
+  if(busy){go();return}
+  busy=true;$('busy').classList.add('on');$('err').textContent='';
+  const fd=new FormData();fd.append('image',file);fd.append('model',model);
+  sliders.forEach(k=>fd.append(k,$('nat').checked?$(k).value:off[k]));
+  try{
+    const r=await fetch('/dehaze',{method:'POST',body:fd});
+    if(!r.ok)throw new Error((await r.json()).error||'Something went wrong.');
+    const url=URL.createObjectURL(await r.blob());
+    $('after').src=url;$('dl').href=url;
+    drop.hidden=true;$('cmp').hidden=false;$('actions').hidden=false;
+  }catch(e){$('err').textContent='Could not dehaze this photo: '+e.message}
+  busy=false;$('busy').classList.remove('on');
+}
+</script>
+</body>
+</html>
